@@ -4584,7 +4584,7 @@ dependencies = [
  "lingua-spanish-language-model",
  "lingua-swedish-language-model",
  "lingua-ukrainian-language-model",
- "miniz_oxide 0.8.9",
+ "miniz_oxide 0.9.1",
  "pcre2",
  "raw-window-handle",
  "rayon",

@@ -20,7 +20,7 @@ raw-window-handle = "0.6"
 serde_json = "1"
 pcre2 = "0.2"
 url = "2" # the open step's links; already in the tree through wry
-miniz_oxide = "0.8" # the built-in models' runtime zip (core/builtin/zip.rs); already in the tree through png
+miniz_oxide = "0.9" # the built-in models' runtime zip (core/builtin/zip.rs); already in the tree through png
 # A catalog's .tar.bz2 archives (core/builtin/tarbz2.rs). Both MIT OR Apache-2.0; bzip2's default backend is the
 # pure-Rust libbz2-rs-sys (the bzip2-1.0.6 licence, BSD-style), so no C library is built in
 tar = { version = "0.4", default-features = false }
