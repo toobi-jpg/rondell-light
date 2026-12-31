@@ -61,7 +61,7 @@ velopack = { version = "1.2", features = ["public-utils"] }
 semver = "1" # the feed's versions (update.rs); already in the tree through velopack
 # velopack's own zip reader: update packages are listed by it too (core/builtin/zip.rs package_entries)
 zip = { version = "8", default-features = false, features = ["deflate"] }
-wry = "0.57"
+wry = "0.58"
 webview2-com = "0.39" # wry's: the controller's AcceleratorKeyPressed handler (panel.rs)
 windows-numerics = "0.3"
 windows-core = "0.62" # #[implement] (comp.rs GaussianBlur) names it
