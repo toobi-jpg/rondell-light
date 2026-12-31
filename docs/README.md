@@ -26,7 +26,7 @@ A press goes like this: hook thread → `Core::on_hook` → a worker copies the 
 | `tests/` | page tests (Node and Playwright) and the fixtures the Rust tests read |
 | `tools/` | the checks, and the generators of icons, sounds and language models |
 | `assets/` | what is built into the exe beside the pages: logo and icons, the ring's sounds, the model catalog, the licence texts, the exe's manifest |
-| `docs/images/`, `docs/translations/` | the README's pictures and its translations |
+| `docs/images/` | the README's pictures, and RustyFiles' store's (`store-*`) |
 | `vendor/` | the language detector's models, cut to size |
 
 ## Parts
@@ -36,6 +36,7 @@ A press goes like this: hook thread → `Core::on_hook` → a worker copies the 
 | Modules, threads, messages, start and exit | `src/main.rs`, `src/app.rs`, `src/core/mod.rs` | [architecture](architecture.md) |
 | Building, tests, trying a change | `tools/check.sh`, `tools/live.ps1`, `tests/run.js` | [build-and-test](build-and-test.md) |
 | The installer, making a release | `tools/installer.ps1`, `.github/workflows/release.yml`, `src/update.rs` | [releasing](releasing.md) |
+| What Rondell Light leaves out, and its names | `src/brand.rs`, `tools/installer.ps1` | [rondell-light](rondell-light.md) |
 | The add-on for RustyFiles | `src/rustyfiles.rs`, `src/look.rs` | [rustyfiles](rustyfiles.md) |
 | Settings file: defaults, migration, keys, export | `src/store.rs`, `Rondell.defaults.json` | [settings-and-store](settings-and-store.md) |
 | Settings window and welcome | `src/settings.rs`, `settings/shell.js`, `settings/welcome.js` | [settings-window](settings-window.md) |

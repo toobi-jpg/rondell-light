@@ -4,6 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::brand;
+
 // --- The app's folder (paths.rs) ---
 
 // Where Rondell.defaults.json may be, for an exe at `exe`: next to it, or the repository when it runs from
@@ -362,7 +364,7 @@ pub fn round_corners(rgba: &mut [u8], w: u32, h: u32, r: f32) {
 
 // --- Pasted bitmaps (attach.rs) ---
 
-pub const PASTE_PREFIX: &str = "Rondell paste ";
+pub use brand::PASTE_PREFIX;
 
 pub fn is_paste_name(name: &str) -> bool {
     name.strip_prefix(PASTE_PREFIX).and_then(|r| r.strip_suffix(".png")).is_some_and(|ms| !ms.is_empty() && ms.bytes().all(|b| b.is_ascii_digit()))
@@ -8299,11 +8301,11 @@ mod tests {
 
     #[test]
     fn paste_names() {
-        assert!(is_paste_name("Rondell paste 1712345678901.png"));
-        assert!(!is_paste_name("Rondell paste .png"));
-        assert!(!is_paste_name("Rondell paste 12a.png"));
+        assert!(is_paste_name(&brand::named("Rondell paste 1712345678901.png")));
+        assert!(!is_paste_name(&brand::named("Rondell paste .png")));
+        assert!(!is_paste_name(&brand::named("Rondell paste 12a.png")));
         assert!(!is_paste_name("holiday.png"));
-        assert!(!is_paste_name("Rondell paste 123.jpg"));
+        assert!(!is_paste_name(&brand::named("Rondell paste 123.jpg")));
     }
 
     #[test]
@@ -12556,7 +12558,6 @@ pub fn launch_args(args: &[String]) -> Option<Launch> {
     (!name.trim().is_empty()).then_some(launch)
 }
 
-const LINK_SCHEME: &str = "rondell://";
 const LINK_RING: &str = "ring/";
 
 // rondell://ring/<percent-encoded name> → the name. The scheme and `ring` in any case; a query, a fragment and one trailing
@@ -12564,7 +12565,7 @@ const LINK_RING: &str = "ring/";
 // fire a link, so a link never runs a pill (N109)
 pub fn ring_link_name(url: &str) -> Option<String> {
     let ci = |s: &str, p: &str| s.get(..p.len()).filter(|h| h.eq_ignore_ascii_case(p)).map(|_| s[p.len()..].to_string());
-    let rest = ci(url.trim(), LINK_SCHEME)?;
+    let rest = ci(url.trim(), brand::LINK_SCHEME)?;
     let rest = ci(&rest, LINK_RING)?;
     let rest = rest.split(['?', '#']).next().unwrap_or("");
     let name = percent_decode(rest.strip_suffix('/').unwrap_or(rest))?;
@@ -12573,7 +12574,7 @@ pub fn ring_link_name(url: &str) -> Option<String> {
 
 // A ring's link: every byte but unreserved ASCII (letters, digits, - . _ ~) as %XX, so any name comes back whole
 pub fn ring_link(name: &str) -> String {
-    let mut out = format!("{LINK_SCHEME}{LINK_RING}");
+    let mut out = format!("{}{LINK_RING}", brand::LINK_SCHEME);
     for b in name.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~') {
             out.push(b as char);
@@ -12699,12 +12700,12 @@ mod launch_tests {
                 assert_eq!(launch_args(&a[1..]), Some(want), "{n}");
             }
             let link = ring_link(n);
-            assert!(link[LINK_SCHEME.len()..].bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~%/".contains(&b)), "{link}");
+            assert!(link[brand::LINK_SCHEME.len()..].bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~%/".contains(&b)), "{link}");
             assert_eq!(ring_link_name(&link).as_deref(), Some(n), "{link}");
             assert_eq!(launch_args(&args(&["--link", &link])), Some(Launch::Link(n.into())));
         }
-        assert_eq!(ring_link("Writing help"), "rondell://ring/Writing%20help");
-        assert_eq!(ring_link("Пи"), "rondell://ring/%D0%9F%D0%B8");
+        assert_eq!(ring_link("Writing help"), brand::named("rondell://ring/Writing%20help"));
+        assert_eq!(ring_link("Пи"), brand::named("rondell://ring/%D0%9F%D0%B8"));
         // the registered shell command
         assert_eq!(launch_line(r"C:\Rondell\rondell.exe", "--link", "%1"), r#""C:\Rondell\rondell.exe" --link "%1""#);
     }
@@ -12718,7 +12719,7 @@ mod launch_tests {
             ("rondell://ring/a%2Fb", "a/b"),
             ("rondell://ring/%e7%bf%bb", "翻"),
         ] {
-            assert_eq!(ring_link_name(url).as_deref(), Some(want), "{url}");
+            assert_eq!(ring_link_name(&brand::named(url)).as_deref(), Some(want), "{url}");
         }
         for url in [
             "rondell://pill/Translate",
@@ -12737,9 +12738,9 @@ mod launch_tests {
             "",
             "rondell://",
         ] {
-            assert_eq!(ring_link_name(url), None, "{url}");
+            assert_eq!(ring_link_name(&brand::named(url)), None, "{url}");
         }
-        assert_eq!(launch_args(&args(&["--link", "rondell://pill/Translate"])), None, "a link never runs a pill");
+        assert_eq!(launch_args(&args(&["--link", &brand::named("rondell://pill/Translate")])), None, "a link never runs a pill");
     }
 
     #[test]

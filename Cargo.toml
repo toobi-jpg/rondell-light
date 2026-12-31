@@ -1,11 +1,17 @@
 [package]
 name = "rondell"
-version = "1.1.0"
+version = "1.0.0"
 edition = "2021"
-description = "A ring of tools at your cursor, for Windows"
+description = "Rondell without file search: a ring of tools at your cursor, for RustyFiles"
 license = "GPL-3.0-only"
-repository = "https://github.com/toobi-jpg/rondell"
+repository = "https://github.com/toobi-jpg/rondell-light"
 publish = false # an app, not a library
+
+# Rondell Light: no file search, app launcher or Windows settings pages, and its own names (src/brand.rs). Without it
+# (--no-default-features) this is Rondell
+[features]
+default = ["light"]
+light = []
 
 [dependencies]
 # ~1.18: "unstable-winit-030" and "unstable-fontique-011" may change in any minor release

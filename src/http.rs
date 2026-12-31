@@ -9,7 +9,7 @@ use std::{
 };
 
 use windows::{
-    core::{s, w, PCSTR, PCWSTR},
+    core::{s, w, HSTRING, PCSTR, PCWSTR},
     Win32::{
         Foundation::{FreeLibrary, GetLastError, HMODULE},
         Networking::WinHttp::{
@@ -23,7 +23,7 @@ use windows::{
     },
 };
 
-use crate::{core::CancelToken, pure};
+use crate::{brand, core::CancelToken, pure};
 
 const CHUNK: usize = 64 * 1024;
 // An error body is read for its message only: the rest is never read, so a host can't stream one until the deadline
@@ -262,10 +262,11 @@ unsafe fn exchange(api: &Api, req: &Request, url: &pure::Url, handles: &Handles,
     // This PC (a local model server): never through a proxy, which a PAC file could pick for it, prompt and key included
     let loopback = url.host == "127.0.0.1" || url.host.eq_ignore_ascii_case("localhost");
     let access = if loopback { WINHTTP_ACCESS_TYPE_NO_PROXY } else { WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY };
-    let mut session = (api.open)(w!("Rondell"), access.0, PCWSTR::null(), PCWSTR::null(), 0);
+    let agent = HSTRING::from(brand::NAME);
+    let mut session = (api.open)(PCWSTR(agent.as_ptr()), access.0, PCWSTR::null(), PCWSTR::null(), 0);
     if session.is_null() && !loopback {
         // Before Windows 8.1: no automatic proxy
-        session = (api.open)(w!("Rondell"), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY.0, PCWSTR::null(), PCWSTR::null(), 0);
+        session = (api.open)(PCWSTR(agent.as_ptr()), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY.0, PCWSTR::null(), PCWSTR::null(), 0);
     }
     if session.is_null() {
         return Err(fail("WinHttpOpen"));

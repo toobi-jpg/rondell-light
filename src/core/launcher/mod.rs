@@ -132,6 +132,10 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 
 // At startup: the settings pages, then the apps, on a worker 10 s later
 pub fn start(settings: &Value) {
+    // Rondell Light has no launcher: Settings' app pickers list the apps when they open (installed)
+    if crate::brand::LIGHT {
+        return;
+    }
     let languages = super::route::user_languages(settings);
     spawn_job("launcher", move || {
         std::thread::sleep(FIRST_BUILD);

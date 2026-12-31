@@ -4,6 +4,7 @@ node_modules/
 
 # A test build keeps its files here
 /Rondell.settings.json
+/Rondell Light/
 /Icons/
 /QuickSearch/Answers/
 

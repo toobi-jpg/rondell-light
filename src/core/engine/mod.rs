@@ -28,7 +28,7 @@ use super::{
     actions, answers, bookmarks, brightness, builtin, capture, clipboard, files, jev, keys, media, pattern, provider, radio, rings, screen, send, system,
     CancelToken, CoreMsg, Press, StepCtx, TraceEntry,
 };
-use crate::{paths, pure, qsguard, store::truthy};
+use crate::{brand, paths, pure, qsguard, store::truthy};
 use text::{clip, field, WS};
 
 // The first pill with this id in any ring, else in the library (its own key runs it: hook.rs build)
@@ -213,7 +213,17 @@ fn canned(mimic: &Value, pill: &str) -> String {
 // step finds files for what you type. A files step after other steps (an AI that picks the words) runs from the
 // normal bar, and opens the find bar on its query when it gets there.
 pub fn pill_finds_as_typed(pill: &Value) -> bool {
-    pill["steps"].as_array().and_then(|s| s.first()).is_some_and(|s| s["type"] == "files" && field(&s["query"]).trim_matches(WS).is_empty())
+    !brand::LIGHT && pill["steps"].as_array().and_then(|s| s.first()).is_some_and(|s| s["type"] == "files" && field(&s["query"]).trim_matches(WS).is_empty())
+}
+
+// A step this build can't run: Rondell Light has no file search
+pub fn step_missing(step: &Value) -> bool {
+    brand::LIGHT && step["type"] == "files"
+}
+
+// A pill made only of such steps: no ring shows it (rings::pill_shown)
+pub fn pill_missing(pill: &Value) -> bool {
+    pill["steps"].as_array().is_some_and(|s| !s.is_empty() && s.iter().all(step_missing))
 }
 
 // An ai step sends the selected files: the ring item's `files`
@@ -1802,7 +1812,7 @@ impl Exec {
             }
             _ => {
                 let label = field(&self.ctx.pill["label"]);
-                let title = if label.trim().is_empty() { "Rondell".to_string() } else { label };
+                let title = if label.trim().is_empty() { crate::brand::NAME.to_string() } else { label };
                 // Text that is one reference alone shows what a model made; a Screenshot's picture stays out: a page is a
                 // file for months (N42)
                 let template = field(&step["text"]);
@@ -2462,6 +2472,11 @@ impl Exec {
     // opens the prompt bar on it with what it found under it (App's find mode, where typing searches again); it ends the
     // pill. Try it searches too and names the first few.
     fn files_step(&mut self, step: &Value) -> bool {
+        if brand::LIGHT {
+            self.fail();
+            self.step_hud(&format!("{} has no file search", brand::NAME), 2500);
+            return false;
+        }
         let q = match field(&step["query"]) {
             t if t.trim_matches(WS).is_empty() => {
                 if self.var("prompt").is_empty() {
@@ -4249,8 +4264,6 @@ fn found_fields(found: &jev::Found, area: Option<[i32; 4]>) -> Value {
     f
 }
 
-const SHOT_PREFIX: &str = "Rondell.screenshot-";
-
 // At startup and hourly (main.rs): Screenshot files an older Rondell left in %TEMP% (it wrote one for an ai step's
 // request). Another copy's younger than 10 minutes may be a live request's (one ends within 300 s)
 pub fn sweep_shots() {
@@ -4266,7 +4279,9 @@ pub fn sweep_shots() {
 // Exactly `Rondell.screenshot-<pid>-<n>.jpg` (an older Rondell's name) of a process other than `own`
 fn other_shot(name: &str, own: u32) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let Some((pid, n)) = name.strip_prefix(SHOT_PREFIX).and_then(|r| r.strip_suffix(".jpg")).and_then(|r| r.split_once('-')) else { return false };
+    let Some((pid, n)) = name.strip_prefix(crate::brand::SHOT_PREFIX).and_then(|r| r.strip_suffix(".jpg")).and_then(|r| r.split_once('-')) else {
+        return false;
+    };
     digits(pid) && digits(n) && pid.parse::<u32>().is_ok_and(|p| p != own)
 }
 
@@ -6084,11 +6099,11 @@ pub(crate) mod tests {
             assert!(matches!(x.lone(t, "Copy"), Some(Held::File(f, mime)) if mime == "audio/mpeg" && std::fs::read(&f.path).unwrap() == b"ID3 sound"), "{t}");
         }
         let path = x.made_files["s4"].0.path.to_string_lossy().into_owned();
-        assert!(path.ends_with(".mp3") && path.contains("Rondell.made-"), "{path}");
+        assert!(path.ends_with(".mp3") && path.contains(brand::MADE_PREFIX), "{path}");
         assert!(matches!(x.lone("{s4.picture}", "Copy"), Some(Held::Missing(why)) if why == "Copy: its AI step made no picture"));
         assert_eq!(x.var("s4.answer"), "Hello", "mixed text reads its text");
         assert_eq!(text::expand_vars("Look: {s4.answer} {s4.file}", &x.ctx.vars, false), "Look: Hello ");
-        assert!(!x.ctx.vars.values().any(|v| v.contains("Rondell.made-")), "a path never reaches a template");
+        assert!(!x.ctx.vars.values().any(|v| v.contains(brand::MADE_PREFIX)), "a path never reaches a template");
         assert_eq!(x.lone("{s4.file}", "Copy").unwrap().what(), "a sound");
 
         let svg = json!({"type": "ai", "id": "s5"});
@@ -6781,11 +6796,11 @@ pub(crate) mod tests {
     // The startup sweep takes only another process's Screenshot files, by their exact name; a run writes none
     #[test]
     fn screenshot_files_swept() {
-        assert!(other_shot("Rondell.screenshot-4242-0.jpg", 7));
-        assert!(other_shot("Rondell.screenshot-1-17.jpg", 7));
-        assert!(!other_shot("Rondell.screenshot-7-3.jpg", 7), "our own");
+        assert!(other_shot(&brand::named("Rondell.screenshot-4242-0.jpg"), 7));
+        assert!(other_shot(&brand::named("Rondell.screenshot-1-17.jpg"), 7));
+        assert!(!other_shot(&brand::named("Rondell.screenshot-7-3.jpg"), 7), "our own");
         for name in ["Rondell.screenshot-4242-0.png", "Rondell.screenshot-4242-0.jpg.txt", "rondell-screenshot-4242-0.jpg"] {
-            assert!(!other_shot(name, 7), "{name}");
+            assert!(!other_shot(&brand::named(name), 7), "{name}");
         }
         for name in [
             "Rondell.screenshot-4242.jpg",
@@ -6794,7 +6809,7 @@ pub(crate) mod tests {
             "Rondell.screenshot-42a-0.jpg",
             "Rondell.screenshot-4242-0-1.jpg",
         ] {
-            assert!(!other_shot(name, 7), "{name}");
+            assert!(!other_shot(&brand::named(name), 7), "{name}");
         }
         let mut x = exec(json!({"steps": []}), json!({}), "");
         x.ctx.shot = Some(screen::Shot { jpeg: vec![1, 2, 3], area: [0, 0, 1, 1], bmp: None });
@@ -8007,7 +8022,20 @@ pub(crate) mod tests {
         assert!(!pill_jev_bar(&pill) && !pill_shows_answer(&pill), "its bar closes when it's sent: no answer panel waits");
     }
 
+    // Rondell Light: no ring shows a pill of Find files alone, and one that runs says why it ends
+    #[cfg(feature = "light")]
+    #[test]
+    fn light_says_it_has_no_file_search() {
+        let find = json!({"input": "prompt", "steps": [{"type": "files", "query": ""}]});
+        assert!(pill_missing(&find) && !pill_finds_as_typed(&find) && rings::pill_hint(&find).is_empty());
+        assert!(!pill_missing(&json!({"steps": [{"type": "copy"}, {"type": "files"}]})) && !pill_missing(&json!({"steps": []})));
+        let mut x = exec(find.clone(), json!({}), "");
+        x.run_steps(find["steps"].as_array().unwrap(), 1).unwrap();
+        assert!(x.ctx.trace.iter().any(|e| !e.ok && e.text == "Rondell Light has no file search"));
+    }
+
     // Find files: Try it searches for real; with file search off it says so, with nothing to look for too
+    #[cfg(not(feature = "light"))]
     #[test]
     fn find_files_dry() {
         let pill = json!({"label": "Find", "steps": [{"type": "files", "query": ""}, {"type": "copy"}]});

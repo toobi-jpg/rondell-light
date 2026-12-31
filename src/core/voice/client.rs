@@ -383,7 +383,8 @@ fn start(runtime: &Path, model: &Path, lang: &str) -> Result<Child, String> {
     builtin::clean_env(&mut cmd);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW.0 | CREATE_SUSPENDED.0);
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    let tied = unsafe { AssignProcessToJobObject(job, HANDLE(child.as_raw_handle())) }.map_err(|e| format!("it can't be tied to Rondell: {}", e.message()));
+    let tied = unsafe { AssignProcessToJobObject(job, HANDLE(child.as_raw_handle())) }
+        .map_err(|e| format!("it can't be tied to {}: {}", crate::brand::NAME, e.message()));
     if let Err(e) = tied.and_then(|_| builtin::resume(child.id())) {
         let _ = child.kill();
         let _ = child.wait();

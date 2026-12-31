@@ -1,5 +1,7 @@
 # Releasing
 
+This page is Rondell's. Rondell Light has no installer: see [rondell-light](rondell-light.md).
+
 How a version of Rondell becomes the installer on the Releases page, and how installed copies get it. GitHub builds a release when a version tag is pushed. A person tries it and publishes it.
 
 ## Key files

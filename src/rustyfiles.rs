@@ -8,7 +8,7 @@ use std::{
 };
 
 use windows::{
-    core::{w, PCWSTR},
+    core::{HSTRING, PCWSTR},
     Win32::{
         Foundation::{CloseHandle, HWND, LPARAM, WPARAM},
         System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE},
@@ -16,10 +16,8 @@ use windows::{
     },
 };
 
-use crate::{core::tray::inside, paths, update, win};
+use crate::{brand, core::tray::inside, paths, update, win};
 
-// The add-on's id: its folder's name and, with .exe, its program's
-const ID: &str = "rondell";
 // How long Remove waits for the running copy to save and exit (App::quit takes about 2 s)
 const EXIT_WAIT_MS: u32 = 10_000;
 
@@ -31,7 +29,7 @@ pub fn home() -> Option<&'static Path> {
 
 fn home_of(exe: &Path, is_file: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     let home = exe.parent()?.parent()?;
-    (home.file_name()?.eq_ignore_ascii_case(ID) && is_file(&home.join("installed.json"))).then(|| home.to_path_buf())
+    (home.file_name()?.eq_ignore_ascii_case(brand::ID) && is_file(&home.join("installed.json"))).then(|| home.to_path_buf())
 }
 
 // This exe by a path that lasts, for what starts Rondell later (Start with Windows, the rondell:// link, Restart): each
@@ -84,7 +82,7 @@ pub fn uninstall() {
 
 // The running Rondell's host window and its program
 fn running() -> Option<(HWND, PathBuf)> {
-    let window = unsafe { FindWindowW(w!("Rondell.Host"), PCWSTR::null()) }.ok()?;
+    let window = unsafe { FindWindowW(&HSTRING::from(brand::HOST_CLASS), PCWSTR::null()) }.ok()?;
     Some((window, real(Path::new(&win::process_image(window)?))))
 }
 
@@ -109,6 +107,7 @@ fn close(window: HWND) {
 mod tests {
     use super::*;
 
+    #[cfg(not(feature = "light"))]
     #[test]
     fn the_stores_copy_is_known_by_its_folder() {
         let root = r"C:\Users\Ю\AppData\Local\rustyfiles-addons";

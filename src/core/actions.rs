@@ -65,7 +65,7 @@ use super::{
     launcher::apps::PKEY_APP_ID,
     send, spawn_job, CancelToken, CoreMsg,
 };
-use crate::{pure, win};
+use crate::{brand, pure, win};
 
 // Input as the hook saw it while recording; `time` is the event's tick count (ms), `fg` the window in front then
 pub enum Raw {
@@ -107,7 +107,7 @@ const SETTLE: u32 = 500;
 const STOPPED: &str = "Record and replay: stopped";
 const GETTING_READY: &str = "Getting ready · Esc to stop";
 const RECORDING: &str = "Recording · Esc to stop";
-const TYPING_LOST: &str = "Some typing wasn't recorded (a password field, or Rondell couldn't tell where it went).";
+const TYPING_LOST: &str = concat!("Some typing wasn't recorded (a password field, or ", brand::app_name!(), " couldn't tell where it went).");
 
 const VK_TAB: u16 = 0x09;
 const VK_RETURN: u16 = 0x0D;
@@ -514,7 +514,7 @@ impl Drop for Ending {
         }
         send(CoreMsg::ReleaseStuck);
         send(CoreMsg::Command(json!({"cmd": "recording", "on": false})));
-        let r = self.result.take().unwrap_or_else(|| Err("The recording failed (rondell.log)".into()));
+        let r = self.result.take().unwrap_or_else(|| Err(format!("The recording failed ({})", crate::brand::LOG_FILE)));
         send(CoreMsg::Reply(recorded(&self.step, r)));
     }
 }
@@ -1192,8 +1192,8 @@ impl Replay<'_> {
                 if !self.checked.contains(&(fg.0 as isize)) {
                     match above_us(fg) {
                         Some(false) => self.checked.push(fg.0 as isize),
-                        Some(true) => return Err(format!("Record and replay: {app} runs as administrator; Rondell can't click in it")),
-                        None => return Err(format!("Record and replay: Rondell can't tell whether {app} takes its input")),
+                        Some(true) => return Err(format!("Record and replay: {app} runs as administrator; {} can't click in it", brand::NAME)),
+                        None => return Err(format!("Record and replay: {} can't tell whether {app} takes its input", brand::NAME)),
                     }
                 }
                 return Ok(fg);

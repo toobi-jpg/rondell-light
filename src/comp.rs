@@ -1622,11 +1622,12 @@ unsafe fn create_host_window() -> Result<HWND> {
         DefWindowProcW(h, msg, wp, lp)
     }
     let instance = HINSTANCE(GetModuleHandleW(None)?.0);
-    let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: w!("Rondell.Backdrop"), ..Default::default() };
+    let name = HSTRING::from(crate::brand::BACKDROP_CLASS);
+    let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: PCWSTR(name.as_ptr()), ..Default::default() };
     RegisterClassW(&class);
     let hwnd = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP,
-        w!("Rondell.Backdrop"),
+        &name,
         w!(""),
         WS_POPUP,
         0,

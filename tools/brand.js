@@ -3,6 +3,8 @@
 //   assets/brand/lockup-app.svg      the name as a logo, at 24 px, as outlines: "r", the ring turned 45° as the "o", "ndell" in Lora 500
 //   assets/rondell.ico, rondell.png    the app icon: the ring on a dark tile
 //   assets/tray-dark.ico, tray-light.ico   the tray icon on a dark / light taskbar: the ring alone
+//   assets/light/word.svg            "light" beside Rondell Light's lockup, on its baseline, as outlines in Lora 500
+//   assets/light/rondell-light.ico, rondell-light.png   Rondell Light's app icon: the ring in ember on a near-black tile
 // The ring is RING below. The app ships no Lora (its licence: assets/brand/Lora-OFL.txt): Chromium prints the words to a
 // PDF, which carries Lora 500's glyphs as Type 3 outlines, and those become the lockup's paths. Icons are rendered by
 // Chromium and packed as PNG-in-ICO.
@@ -122,13 +124,13 @@ async function lockup(page, html, stroke, { file = LORA, turn = 0 } = {}) {
     *{margin:0}body{background:#fff;color:#000}#w{display:inline-flex;position:absolute;left:0;top:0}#ring{display:inline-block}</style>${html}`);
   await page.evaluate(() => document.fonts.ready);
   const [w, r] = await page.evaluate(() => [document.getElementById("w"), document.getElementById("ring")]
-    .map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }));
+    .map((e) => { const b = e?.getBoundingClientRect(); return b && [b.left, b.top, b.width, b.height]; }));
   const d = pdfText(await page.pdf({ width: "1200px", height: "400px", pageRanges: "1" }));
+  const svg = (kids) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(w[2])} ${n(w[3])}" width="${n(w[2])}" height="${n(w[3])}">${kids}<path fill="currentColor" d="${d}"/></svg>\n`;
+  if (!r) return svg("");
   const p = turn ? 0 : stroke / 2, box = `x="${n(r[0])}" y="${n(r[1])}" width="${n(r[2])}" height="${n(r[3])}" viewBox="${n(-p)} ${n(-p)} ${n(RW + 2 * p)} ${n(RH + 2 * p)}"`;
   const mark = `<svg ${box}${turn ? ' overflow="visible"' : ""}>` + ring({ stroke }).replace(/^<svg[^>]*>|<\/svg>$/g, "") + "</svg>";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n(w[2])} ${n(w[3])}" width="${n(w[2])}" height="${n(w[3])}">`
-    + (turn ? `<g transform="rotate(${turn} ${n(r[0] + r[2] / 2)} ${n(r[1] + r[3] / 2)})">${mark}</g>` : mark)
-    + `<path fill="currentColor" d="${d}"/></svg>\n`;
+  return svg(turn ? `<g transform="rotate(${turn} ${n(r[0] + r[2] / 2)} ${n(r[1] + r[3] / 2)})">${mark}</g>` : mark);
 }
 
 // --- Icons ---
@@ -144,6 +146,10 @@ async function png(page, html, px) {
 const TILE = "#315D63";
 const tile = (px) => `<div style="width:${px}px;height:${px}px;border-radius:22%;display:grid;place-items:center;
   background:${TILE};box-shadow:inset 0 0 0 ${Math.max(1, px / 256)}px rgba(255,255,255,.06)"><div style="transform:rotate(45deg);display:grid">${ringAt(Math.round(px * 0.58), T1)}</div></div>`;
+// Rondell Light's: the same ring in ember (settings/shell.js fitLight has the same gradient), on a near-black tile
+const EMBER = `<defs><linearGradient id="ember" gradientUnits="userSpaceOnUse" x1="0" y1="${RH}" x2="${RW}" y2="0"><stop offset="0" stop-color="#ff6a1a"/><stop offset="1" stop-color="#ffd2a6"/></linearGradient></defs>`;
+const lightTile = (px) => `<div style="width:${px}px;height:${px}px;border-radius:22%;display:grid;place-items:center;
+  background:linear-gradient(#2c2c31,#0b0b0d);box-shadow:inset 0 0 0 ${Math.max(1, px / 256)}px rgba(255,255,255,.08)"><div style="transform:rotate(45deg);display:grid">${ringAt(Math.round(px * 0.58), "url(#ember)").replace(">", ">" + EMBER)}</div></div>`;
 
 // PNG-in-ICO: a header, one directory entry per size, then the PNGs
 function ico(pngs) {
@@ -181,6 +187,13 @@ function ico(pngs) {
   for (const px of APP) app.push([px, await png(page, tile(px), px)]);
   write(out("rondell.ico"), ico(app));
   write(out("rondell.png"), await png(page, tile(512), 512));
+  fs.mkdirSync(out("light"), { recursive: true });
+  // (the empty item gives it the lockup's height and baseline)
+  write(out("light", "word.svg"), await lockup(page, `<div id="w" style="align-items:baseline;font:500 24px/1 S"><span style="width:0">&nbsp;</span><span style="font-size:15px;letter-spacing:-.02em">light</span></div>`, 0));
+  const light = [];
+  for (const px of APP) light.push([px, await png(page, lightTile(px), px)]);
+  write(out("light", "rondell-light.ico"), ico(light));
+  write(out("light", "rondell-light.png"), await png(page, lightTile(512), 512));
   for (const [name, color] of [["tray-dark.ico", "#ffffff"], ["tray-light.ico", "#1a1a1a"]]) {
     const list = [];
     for (const px of TRAY) list.push([px, await png(page, `<div style="transform:rotate(45deg);display:grid">${ringAt(px, color)}</div>`, px)]);

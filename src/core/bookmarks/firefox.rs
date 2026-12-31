@@ -9,6 +9,7 @@ use std::{
 use rusqlite::{Connection, OpenFlags};
 
 use super::{bookmarklet, Error, Item, Profile, Root, Tree};
+use crate::brand::SCRATCH_PREFIX;
 
 // The database and its write-ahead log (bookmarks written since the last checkpoint live only there)
 pub(super) const FILES: [&str; 2] = ["places.sqlite", "places.sqlite-wal"];
@@ -61,7 +62,7 @@ impl Scratch {
         static N: AtomicU64 = AtomicU64::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
         let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
-        let dir = std::env::temp_dir().join(format!("rondell-{kind}-{}-{n}-{nanos}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("{SCRATCH_PREFIX}{kind}-{}-{n}-{nanos}", std::process::id()));
         std::fs::create_dir(&dir).map_err(err)?;
         Ok(Scratch(dir))
     }
@@ -84,7 +85,7 @@ pub(super) fn sweep(temp: &Path, age: std::time::Duration) {
         let name = e.file_name();
         let name = name.to_string_lossy();
         let ours = KINDS.iter().any(|k| {
-            name.strip_prefix("rondell-")
+            name.strip_prefix(SCRATCH_PREFIX)
                 .and_then(|n| n.strip_prefix(k))
                 .and_then(|n| n.strip_prefix('-'))
                 .is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()))

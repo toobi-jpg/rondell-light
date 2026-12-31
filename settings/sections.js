@@ -714,7 +714,7 @@ function systemPage() {
       onChange: v => { S.settings.sounds[k] = v; touch(); if (v) host.post({ op: 'soundPlay', sound: k }); } });
     return h('div.lrow', h('span.ico-c', libIcon(icon, 16)), h('span.nm', { id: lbl }, name), h('span.r', sw));
   };
-  const summary = h('span.langs-b', { title: 'Text in any other is “in another language” in Rings. Find files searches in each.' });
+  const summary = h('span.langs-b', { title: 'Text in any other is “in another language” in Rings.' + (S.light ? '' : ' Find files searches in each.') });
   const label = () => { summary.textContent = S.settings.languages.length ? trunc(langNames(), 40) : `${trunc(langNames(), 32)} · Windows`; };
   const list = langsList(label);
   label();

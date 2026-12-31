@@ -1,9 +1,16 @@
+// The names of the build, for its version resource
+#[allow(dead_code, unused_imports, unused_macros)]
+#[path = "src/brand.rs"]
+mod brand;
+
 fn main() {
+    println!("cargo:rerun-if-changed=src/brand.rs");
     slint_build::compile("ui/overlay.slint").unwrap();
     // The exe's icon (Explorer, the startup shortcut, the tray) and its manifest (DPI, Common Controls v6, long paths)
     println!("cargo:rerun-if-changed=assets/rondell.rc");
     println!("cargo:rerun-if-changed=assets/rondell.exe.manifest");
-    println!("cargo:rerun-if-changed=assets/rondell.ico");
+    let icon = if brand::LIGHT { "light/rondell-light.ico" } else { "rondell.ico" };
+    println!("cargo:rerun-if-changed=assets/{icon}");
     println!("cargo:rerun-if-changed=assets/tray-dark.ico");
     println!("cargo:rerun-if-changed=assets/tray-light.ico");
     // rondell_ship: the release profile, the build people run (paths.rs installed). PROFILE says "release" for fast too,
@@ -24,6 +31,10 @@ fn main() {
         format!("RONDELL_VER_MINOR={}", v("CARGO_PKG_VERSION_MINOR")),
         format!("RONDELL_VER_PATCH={}", v("CARGO_PKG_VERSION_PATCH")),
         format!("RONDELL_VER_STR=\"{}\"", v("CARGO_PKG_VERSION")),
+        format!("RONDELL_NAME=\"{}\"", brand::NAME),
+        format!("RONDELL_ID=\"{}\"", brand::ID),
+        format!("RONDELL_EXE=\"{}\"", brand::EXE),
+        format!("RONDELL_ICO=\"{icon}\""),
     ];
     if ship {
         macros.push("RONDELL_SHIP".into());

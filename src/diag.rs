@@ -8,7 +8,7 @@ use windows::{
     Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, REG_ROUTINE_FLAGS, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RRF_SUBKEY_WOW6464KEY},
 };
 
-use crate::{paths, pure};
+use crate::{brand, paths, pure};
 
 const LOG_LINES: usize = 200;
 const LOG_BYTES: u64 = 32 * 1024;
@@ -18,7 +18,8 @@ pub fn report() -> String {
     let webview = wry::webview_version().unwrap_or_else(|_| "unknown".into());
     let user = std::env::var("USERNAME").unwrap_or_default();
     let log = std::fs::File::open(paths::log_file()).map(|f| tail(f, LOG_BYTES, LOG_LINES)).unwrap_or_default();
-    let mut out = format!("Rondell {}{test}\n{}\nWebView2 {}\n\nLog (last {LOG_LINES} lines):\n", env!("CARGO_PKG_VERSION"), windows_version(), webview);
+    let mut out =
+        format!("{} {}{test}\n{}\nWebView2 {}\n\nLog (last {LOG_LINES} lines):\n", brand::NAME, env!("CARGO_PKG_VERSION"), windows_version(), webview);
     for line in log.lines() {
         out.push_str(&scrub(line, &user));
         out.push('\n');
@@ -215,7 +216,7 @@ mod tests {
     fn report_has_the_version_and_no_path() {
         crate::log(&format!("diag test {}", env!("CARGO_MANIFEST_DIR")));
         let r = report();
-        assert!(r.starts_with(&format!("Rondell {} (test build)\nWindows 1", env!("CARGO_PKG_VERSION"))), "{r}");
+        assert!(r.starts_with(&format!("{} {} (test build)\nWindows 1", brand::NAME, env!("CARGO_PKG_VERSION"))), "{r}");
         assert!(r.contains("diag test <path>") && !r.contains(env!("CARGO_MANIFEST_DIR")), "{r}");
         assert!(path_spans(&r).is_empty(), "{r}");
     }

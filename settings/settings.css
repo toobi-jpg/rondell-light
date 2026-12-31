@@ -244,6 +244,12 @@ body.mock .app {
 .side { display: flex; flex-direction: column; min-height: 0; padding: 14px 10px 10px; }
 .brand { display: flex; align-items: center; gap: 8px; height: 36px; flex: none; margin: 0 0 12px; padding: 0 8px; color: var(--t1); user-select: none; -webkit-user-select: none; touch-action: none; }
 .lockup { display: block; flex: none; }
+/* "light" beside Rondell Light's lockup: a save shows only its check there, and "Couldn't save" takes the word's place */
+.brand-light { display: none; flex: none; margin-left: -4px; overflow: visible; color: var(--t2); }
+.lockup.ember + .brand-light:not(:has(+ .saved.err)) { display: block; }
+.lockup.ember ~ .saved:not(.err) { font-size: 0; gap: 0; }
+.ember-def { position: absolute; }
+.lockup.ember svg > g { fill: url(#ember); stroke: url(#ember); }
 .saved {
   margin-left: auto;
   font-size: 12px;

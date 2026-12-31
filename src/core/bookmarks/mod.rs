@@ -886,17 +886,17 @@ mod tests {
     #[test]
     fn sweeps_old_copies() {
         let temp = fixture("sweep");
-        let names = ["rondell-places-12-0-5", "rondell-favicons-7-3-9", "rondell-favicons-test-x", "rondell-other-1-2-3", "places-1"];
-        for n in names {
+        let names = ["rondell-places-12-0-5", "rondell-favicons-7-3-9", "rondell-favicons-test-x", "rondell-other-1-2-3", "places-1"].map(crate::brand::named);
+        for n in &names {
             write(&temp.join(n).join("places.sqlite"), "x");
         }
-        write(&temp.join("rondell-places-9-9-9.txt"), "a file");
+        write(&temp.join(crate::brand::named("rondell-places-9-9-9.txt")), "a file");
         firefox::sweep(&temp, Duration::from_secs(3600));
         assert!(names.iter().all(|n| temp.join(n).is_dir()), "none an hour old");
         firefox::sweep(&temp, Duration::ZERO);
-        let left: Vec<&str> = names.into_iter().filter(|n| temp.join(n).is_dir()).collect();
-        assert_eq!(left, ["rondell-favicons-test-x", "rondell-other-1-2-3", "places-1"]);
-        assert!(temp.join("rondell-places-9-9-9.txt").is_file(), "folders only");
+        let left: Vec<String> = names.into_iter().filter(|n| temp.join(n).is_dir()).collect();
+        assert_eq!(left, ["rondell-favicons-test-x", "rondell-other-1-2-3", "places-1"].map(crate::brand::named));
+        assert!(temp.join(crate::brand::named("rondell-places-9-9-9.txt")).is_file(), "folders only");
     }
 
     #[test]

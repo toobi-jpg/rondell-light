@@ -564,7 +564,8 @@ fn icon_step<'a>(settings: &Value, pill: &'a Value) -> Option<&'a Value> {
 }
 
 pub fn pill_hint(pill: &Value) -> String {
-    if pill["input"].as_str() != Some("prompt") {
+    // (nothing is asked for a pill whose first step this build hasn't got: it says so at once)
+    if pill["input"].as_str() != Some("prompt") || engine::step_missing(&pill["steps"][0]) {
         return String::new();
     }
     match pill["hint"].as_str().filter(|h| !h.is_empty()) {
@@ -609,7 +610,7 @@ fn panel_theme(settings: &Value) -> &'static str {
 // and window in front, the page's site, or the time (engine::text::condition); judged on the UI thread, so nothing that
 // may wait (no file test; a regex reads the text's start with PCRE's tight limits). A test that can't run doesn't match.
 fn pill_shown(pill: &Value, press: &Press) -> bool {
-    if !app_in(&pill["apps"], &press.app) || !cursor_in(pill, press) {
+    if engine::pill_missing(pill) || !app_in(&pill["apps"], &press.app) || !cursor_in(pill, press) {
         return false;
     }
     let cfg = &pill["showIf"];
@@ -1145,7 +1146,8 @@ mod tests {
     // with an icon no other pill of the ring has, whatever provider its AI pills use
     #[test]
     fn stock_rings_open_on_a_tap_with_every_pill() {
-        let stock: Value = serde_json::from_str(include_str!("../../Rondell.defaults.json")).unwrap();
+        let mut stock: Value = serde_json::from_str(include_str!("../../Rondell.defaults.json")).unwrap();
+        crate::store::fit_build(&mut stock);
         for ring in stock["rings"].as_array().unwrap() {
             let id = ring["id"].as_str().unwrap();
             assert!(tap_pill(&stock, ring).is_none(), "{id}: a tap runs a pill");

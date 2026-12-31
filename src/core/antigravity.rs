@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 use windows::Win32::System::Threading::{CREATE_NO_WINDOW, CREATE_SUSPENDED};
 
 use super::{builtin, spawn_job, CancelToken};
-use crate::{http, paths, store};
+use crate::{brand, http, paths, store};
 
 // How long each wait may take
 #[derive(Clone, Copy)]
@@ -138,7 +138,7 @@ impl Fail {
             Fail::Died => "Antigravity CLI stopped unexpectedly".into(),
             Fail::Tool => "Antigravity CLI tried to use a tool and was stopped".into(),
             Fail::Model(m) => format!("Antigravity CLI has no model {m}"),
-            Fail::Session => "Antigravity CLI gave a chat Rondell can't use".into(),
+            Fail::Session => format!("Antigravity CLI gave a chat {} can't use", brand::NAME),
             Fail::Said(s) if s.is_empty() => "Antigravity CLI gave an error".into(),
             Fail::Said(s) => s.clone(),
         }
@@ -311,7 +311,7 @@ impl Host {
         let job = builtin::job().ok_or("no job object")?;
         cmd.creation_flags(CREATE_NO_WINDOW.0 | CREATE_SUSPENDED.0);
         let mut child = cmd.spawn().map_err(|e| format!("{:?}", e.kind()))?;
-        builtin::tie(job, &mut child).map_err(|_| "it can't be tied to Rondell")?;
+        builtin::tie(job, &mut child).map_err(|_| concat!("it can't be tied to ", brand::app_name!()))?;
         Ok(child)
     }
 
@@ -402,7 +402,7 @@ impl Host {
         for dir in [&self.work(), &data, &home] {
             let _ = std::fs::create_dir_all(dir);
             if !ours(dir) {
-                return Err(failed("one of its folders isn't Rondell's"));
+                return Err(failed(concat!("one of its folders isn't ", brand::app_name!(), "'s")));
             }
         }
         self.write_agents().map_err(|e| failed(&format!("its agent files: {:?}", e.kind())))?;
@@ -454,7 +454,7 @@ impl Host {
         p.send(json!({"jsonrpc": "2.0", "id": INIT, "method": "initialize", "params": {
             "protocolVersion": 1,
             "clientCapabilities": {"fs": {"readTextFile": false, "writeTextFile": false}, "terminal": false},
-            "clientInfo": {"name": "Rondell", "version": env!("CARGO_PKG_VERSION")},
+            "clientInfo": {"name": crate::brand::NAME, "version": env!("CARGO_PKG_VERSION")},
         }}));
         crate::log(&format!("antigravity: started{}", if web { " with web search" } else { "" }));
         Ok(p)
@@ -635,7 +635,7 @@ impl Program {
         if let Some(method) = m["method"].as_str() {
             if !m["id"].is_null() {
                 // It asks for a permission, a file or a terminal: Rondell offers none, and says so, so it never waits
-                self.send(json!({"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32601, "message": "Rondell doesn't offer this"}}));
+                self.send(json!({"jsonrpc": "2.0", "id": m["id"], "error": {"code": -32601, "message": concat!(brand::app_name!(), " doesn't offer this")}}));
             } else if method == "session/update" {
                 let update = part(&mut m, "/params/update");
                 if !self.may(&update) {

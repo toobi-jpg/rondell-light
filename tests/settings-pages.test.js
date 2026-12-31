@@ -98,7 +98,7 @@ function sample(edit) {
     "the brand row is the logo lockup (24 px, the ring turned 45°), no mark tile or Settings title; Saved in t3: " + JSON.stringify(lock));
   // the inlined lockup is the generated asset's body (tools/brand.js rewrites the asset, not index.html)
   const asset = fs.readFileSync(path.join(root, "assets", "brand", "lockup-app.svg"), "utf8"), html = fs.readFileSync(path.join(root, "settings", "index.html"), "utf8");
-  const at = html.indexOf('<svg class="lockup"'), inline = html.slice(html.indexOf(">", at) + 1, html.lastIndexOf("</svg>", html.indexOf('<span class="saved"')));
+  const at = html.indexOf('<svg class="lockup"'), inline = html.slice(html.indexOf(">", at) + 1, html.lastIndexOf("</svg>", html.indexOf('<svg class="brand-light"')));
   ok(at > 0 && inline.trim() === asset.slice(asset.indexOf(">") + 1, asset.lastIndexOf("</svg>")).trim(), "index.html's lockup matches assets/brand/lockup-app.svg (copy it again after node tools/brand.js)");
   ok((await box(p, ".side")).w === 196, "the nav is 196 px");
   // a parent folds its sub rings: its chevron (or Left / Right on its row); sub rings 14 px in at 13 px; New ring is the

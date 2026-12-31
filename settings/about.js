@@ -6,7 +6,7 @@ let diagSeq = 0;
 function aboutPage() {
   const row = (icon, name, what) => h('div.lrow', h('span.ico-c', libIcon(icon, 16)), h('span.nm', name), h('span.r', what));
   const card = h('div.lg.sys-card',
-    row('info-circle', 'Version', S.version),
+    row('info-circle', 'Version', S.light ? `${S.name} ${S.version}` : S.version),
     row('multiple-pages', 'Third-party licenses', h('button.btn.sm', { type: 'button', onclick: () => builtinRefresh(b => openNotices(b.notices)) }, 'Licenses')),
     row('activity', 'Diagnostics', h('button.btn.sm', { type: 'button', onclick: copyDiagnostics }, 'Copy diagnostics')));
   return { cls: '', canvas: h('div.col.center', card) };

@@ -11,7 +11,7 @@ use std::{
 
 use serde_json::{json, Value};
 use windows::{
-    core::{w, Interface, BOOL, PCWSTR},
+    core::{w, Interface, BOOL, HSTRING, PCWSTR},
     Win32::{
         Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM},
         Graphics::Gdi::{
@@ -40,13 +40,11 @@ use windows::{
 use super::Core;
 use crate::{
     app::{post, App, Msg},
-    paths, store,
+    brand, paths, store,
 };
 
 const WM_TRAY: u32 = WM_APP + 2; // WM_APP + 1: a second launch (main.rs)
 const NIN_KEYSELECT: u32 = 0x401; // Enter on the icon (keyboard)
-
-const LINK: &str = "Rondell.lnk";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Item {
@@ -327,7 +325,7 @@ fn show_icon() {
             hIcon: if t.paused { t.paused_icon } else { t.icon },
             ..Default::default()
         };
-        let tip: Vec<u16> = (if t.paused { "Rondell (paused)" } else { "Rondell" }).encode_utf16().collect();
+        let tip: Vec<u16> = format!("{}{}", brand::NAME, if t.paused { " (paused)" } else { "" }).encode_utf16().collect();
         nid.szTip[..tip.len()].copy_from_slice(&tip);
         unsafe {
             if t.shown {
@@ -402,7 +400,7 @@ fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
 
 // Rondell.lnk → the exe when wanted (written only when missing or pointing elsewhere), gone otherwise
 fn sync_link(dir: &Path, want: bool, exe: &Path, workdir: &Path) -> Result<(), String> {
-    let link = dir.join(LINK);
+    let link = dir.join(brand::STARTUP_LINK);
     if !want {
         return match std::fs::remove_file(&link) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("{}: {e}", link.display())),
@@ -440,7 +438,7 @@ fn write_link(link: &Path, exe: &Path, workdir: &Path) -> windows::core::Result<
         sl.SetPath(PCWSTR(exe_w.as_ptr()))?;
         sl.SetArguments(w!(""))?;
         sl.SetWorkingDirectory(PCWSTR(wide(workdir.as_os_str()).as_ptr()))?;
-        sl.SetDescription(w!("Rondell"))?;
+        sl.SetDescription(&HSTRING::from(brand::NAME))?;
         sl.SetIconLocation(PCWSTR(exe_w.as_ptr()), 0)?;
         sl.cast::<IPersistFile>()?.Save(PCWSTR(wide(link.as_os_str()).as_ptr()), true)
     }
@@ -450,7 +448,7 @@ fn write_link(link: &Path, exe: &Path, workdir: &Path) -> windows::core::Result<
 // copy's, or one the user pointed elsewhere, stays
 pub fn remove_link(dir: &Path, app: &Path) {
     with_com(|| {
-        let link = dir.join(LINK);
+        let link = dir.join(brand::STARTUP_LINK);
         if read_link(&link).is_some_and(|(target, _)| inside(&target, app)) {
             let _ = std::fs::remove_file(&link);
         }
@@ -506,7 +504,7 @@ mod tests {
         let d = temp_dir("uninstall");
         let exe = std::env::current_exe().unwrap();
         let app = exe.parent().unwrap();
-        let link = d.join(LINK);
+        let link = d.join(brand::STARTUP_LINK);
         with_com(|| {
             write_link(&link, &exe, &d).unwrap();
             write_link(&d.join("Other.lnk"), &exe, &d).unwrap();
@@ -544,12 +542,12 @@ mod tests {
         with_com(|| sync_link(&d, true, &exe, &current).unwrap());
         point("1.2.0");
         with_com(|| {
-            let (target, _) = read_link(&d.join(LINK)).unwrap();
+            let (target, _) = read_link(&d.join(brand::STARTUP_LINK)).unwrap();
             assert!(same_path(&target, &exe), "{target:?}");
             assert_eq!(std::fs::read_to_string(target).unwrap(), "1.2.0");
         });
         remove_link(&d, &home);
-        assert!(!d.join(LINK).exists());
+        assert!(!d.join(brand::STARTUP_LINK).exists());
         let _ = std::fs::remove_dir(&current);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -560,15 +558,15 @@ mod tests {
         let exe = std::env::current_exe().unwrap();
         with_com(|| {
             sync_link(&d, true, &exe, &d).unwrap();
-            let (target, args) = read_link(&d.join(LINK)).unwrap();
+            let (target, args) = read_link(&d.join(brand::STARTUP_LINK)).unwrap();
             assert!(same_path(&target, &exe), "{target:?}");
             assert_eq!(args, "");
             // Up to date: not written again
-            let before = std::fs::metadata(d.join(LINK)).unwrap().modified().unwrap();
+            let before = std::fs::metadata(d.join(brand::STARTUP_LINK)).unwrap().modified().unwrap();
             sync_link(&d, true, &exe, &d).unwrap();
-            assert_eq!(std::fs::metadata(d.join(LINK)).unwrap().modified().unwrap(), before);
+            assert_eq!(std::fs::metadata(d.join(brand::STARTUP_LINK)).unwrap().modified().unwrap(), before);
             sync_link(&d, false, &exe, &d).unwrap();
-            assert!(!d.join(LINK).exists());
+            assert!(!d.join(brand::STARTUP_LINK).exists());
             sync_link(&d, false, &exe, &d).unwrap();
         });
         let _ = std::fs::remove_dir_all(&d);

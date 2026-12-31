@@ -6,6 +6,7 @@ mod answer;
 mod app;
 mod assets;
 mod attach;
+mod brand;
 mod clip_panel;
 mod comp;
 mod core;
@@ -42,7 +43,7 @@ use slint::{
     ComponentHandle, Timer, TimerMode,
 };
 use windows::{
-    core::{w, PCWSTR},
+    core::{w, HSTRING, PCWSTR},
     Win32::{
         Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HINSTANCE, HWND, LPARAM, LRESULT, WAIT_ABANDONED, WAIT_OBJECT_0, WPARAM},
         System::{
@@ -133,7 +134,7 @@ fn main() {
     }));
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); // the manifest says so too
-        let _mutex = CreateMutexW(None, true, w!("Rondell.SingleInstance"));
+        let _mutex = CreateMutexW(None, true, &HSTRING::from(brand::MUTEX));
         if GetLastError() == ERROR_ALREADY_EXISTS {
             // The tray's Restart started this one, or RustyFiles updated the add-on: the old process is quitting, it's waited
             // for (not forever)
@@ -156,8 +157,8 @@ fn main() {
     perf::init();
     let problem = store::init().unwrap_or_else(|e| {
         log(&format!("startup: {e}"));
-        let text: Vec<u16> = format!("Rondell can't start: {e}").encode_utf16().chain(Some(0)).collect();
-        unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), w!("Rondell"), MB_ICONERROR) };
+        let text: Vec<u16> = format!("{} can't start: {e}", brand::NAME).encode_utf16().chain(Some(0)).collect();
+        unsafe { MessageBoxW(None, PCWSTR(text.as_ptr()), &HSTRING::from(brand::NAME), MB_ICONERROR) };
         std::process::exit(1);
     });
     // Ended (killed, crashed) while a ring hid the cursor: the system cursors come back. Each ring has its own
@@ -180,6 +181,7 @@ fn main() {
     core::engine::generate::sweep_made();
 
     let ui = Overlay::new().unwrap_or_else(|e| fatal("overlay", e));
+    ui.set_app_name(brand::NAME.into());
     ui.on_pill_clicked(|i| post(Msg::PillClicked(i as usize)));
     ui.on_pill_edit(|i| post(Msg::EditPill(i as usize)));
     ui.on_submit(|text| post(Msg::Submit(text.to_string())));
@@ -373,7 +375,7 @@ pub fn ask_exit() {
 fn show_running(launch: Option<pure::Launch>) {
     for _ in 0..20 {
         unsafe {
-            if let Ok(h) = FindWindowW(w!("Rondell.Host"), PCWSTR::null()) {
+            if let Ok(h) = FindWindowW(&HSTRING::from(brand::HOST_CLASS), PCWSTR::null()) {
                 let mut pid = 0u32;
                 GetWindowThreadProcessId(h, Some(&mut pid));
                 let _ = AllowSetForegroundWindow(pid);
@@ -470,8 +472,9 @@ fn create_host_window() -> windows::core::Result<HWND> {
     }
     unsafe {
         let instance = HINSTANCE(GetModuleHandleW(None)?.0);
-        let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: w!("Rondell.Host"), ..Default::default() };
+        let name = HSTRING::from(brand::HOST_CLASS);
+        let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: PCWSTR(name.as_ptr()), ..Default::default() };
         RegisterClassW(&class);
-        CreateWindowExW(WS_EX_TOOLWINDOW, w!("Rondell.Host"), w!("Rondell"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)
+        CreateWindowExW(WS_EX_TOOLWINDOW, &name, &HSTRING::from(brand::NAME), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)
     }
 }

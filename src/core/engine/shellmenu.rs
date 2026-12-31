@@ -21,7 +21,7 @@ use std::{
 
 use serde_json::{json, Value};
 use windows::{
-    core::{w, Interface, BOOL, PCSTR, PCWSTR},
+    core::{w, Interface, BOOL, HSTRING, PCSTR, PCWSTR},
     Win32::{
         Foundation::{HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM},
         System::{
@@ -257,10 +257,11 @@ unsafe fn menu(path: &Path, (x, y): (i32, i32), say: &mut impl FnMut(Value), go:
         SetProcessReference(k.as_raw());
     }
     let instance = HINSTANCE(GetModuleHandleW(None)?.0);
-    let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: w!("Rondell.ShellMenu"), ..Default::default() };
+    let name = HSTRING::from(crate::brand::SHELL_MENU_CLASS);
+    let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: PCWSTR(name.as_ptr()), ..Default::default() };
     RegisterClassW(&class);
     // Never shown: it owns the menu and gets its messages
-    let owner = CreateWindowExW(WS_EX_TOOLWINDOW, w!("Rondell.ShellMenu"), w!(""), WS_POPUP, x, y, 0, 0, None, None, Some(instance), None)?;
+    let owner = CreateWindowExW(WS_EX_TOOLWINDOW, &name, w!(""), WS_POPUP, x, y, 0, 0, None, None, Some(instance), None)?;
     let file: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(file.as_ptr()), None::<&IBindCtx>)?;
     let cm: IContextMenu = item.BindToHandler(None::<&IBindCtx>, &BHID_SFUIObject)?;

@@ -31,11 +31,21 @@ fn state() -> MutexGuard<'static, Option<State>> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// The stock rings without the pills this build can't run (Rondell Light has no Find files)
+pub(crate) fn fit_build(defaults: &mut Value) {
+    for ring in defaults["rings"].as_array_mut().into_iter().flatten() {
+        if let Some(pills) = ring["pills"].as_array_mut() {
+            pills.retain(|p| !crate::core::engine::pill_missing(p));
+        }
+    }
+}
+
 // At startup. Ok(Some(text)): the file couldn't be read, the defaults run (the HUD says so); Err: not even the
 // defaults could be read, so the app can't start.
 pub fn init() -> Result<Option<String>, String> {
     // Built into the exe (assets.rs), never read from beside it
-    let defaults: Value = serde_json::from_str(crate::assets::DEFAULTS_JSON).map_err(|e| format!("{}: {e}", paths::DEFAULTS))?;
+    let mut defaults: Value = serde_json::from_str(crate::assets::DEFAULTS_JSON).map_err(|e| format!("{}: {e}", paths::DEFAULTS))?;
+    fit_build(&mut defaults);
     let (current, error) = match read_file(&paths::settings_file()) {
         Ok(Some(v)) if v.is_object() => (prepare(v, &defaults), None),
         Ok(Some(_)) => (prepare(defaults.clone(), &defaults), Some("not a JSON object".to_string())),
@@ -663,6 +673,10 @@ pub fn normalize(v: Value, defaults: &Value) -> Value {
                 f.insert("on".into(), false.into());
             }
             f.insert(k.into(), list.into());
+        }
+        // Rondell Light has no file search, so nothing downloads or starts for it
+        if crate::brand::LIGHT {
+            f.insert("on".into(), false.into());
         }
         // What indexing does on battery (files::gate::Battery): nothing, reading only, or as on mains
         one_of(f, "battery", &["pause", "light", "full"], "light");
@@ -2125,6 +2139,20 @@ mod tests {
         })
     }
 
+    // What a saved files.on: true loads as
+    const FILES_ON: bool = !crate::brand::LIGHT;
+
+    // Rondell Light has no file search: no stock pill needs it, and it stays off whatever the file says
+    #[cfg(feature = "light")]
+    #[test]
+    fn light_has_no_file_search() {
+        let mut d: Value = serde_json::from_str(crate::assets::DEFAULTS_JSON).unwrap();
+        assert!(d["rings"].to_string().contains(r#""type":"files""#));
+        fit_build(&mut d);
+        assert!(!d["rings"].to_string().contains(r#""type":"files""#));
+        assert_eq!(normalize(json!({"rings": [], "files": {"on": true, "roots": []}}), &d)["files"]["on"], false);
+    }
+
     #[test]
     fn file_search_keeps_only_local_roots() {
         // A share or device path in a (maybe imported) file would send this PC's sign-in there or walk a device
@@ -2132,12 +2160,12 @@ mod tests {
             json!(["C:\\Users\\x\\Documents", "\\\\evil\\share", "//evil/share", "\\\\?\\UNC\\evil\\share", "\\\\.\\pipe\\x", "\\\\?\\C:\\x", "C:\\Work"]);
         let s = normalize(json!({"rings": [], "files": {"on": true, "roots": roots}}), &defaults());
         assert_eq!(s["files"]["roots"], json!(["C:\\Users\\x\\Documents", "C:\\Work"]));
-        assert_eq!(s["files"]["on"], true);
+        assert_eq!(s["files"]["on"], FILES_ON);
         // Only shares: none left would index the home folder instead, so file search goes off
         let s = normalize(json!({"rings": [], "files": {"on": true, "roots": ["\\\\nas\\photos"]}}), &defaults());
         assert_eq!((&s["files"]["on"], &s["files"]["roots"]), (&json!(false), &json!([])));
         let s = normalize(json!({"rings": [], "files": {"on": true, "roots": []}}), &defaults());
-        assert_eq!(s["files"]["on"], true, "no roots: the home folder, as chosen");
+        assert_eq!(s["files"]["on"], FILES_ON, "no roots: the home folder, as chosen");
     }
 
     #[test]
@@ -2462,12 +2490,12 @@ mod tests {
             json!({"on": false, "images": false, "roots": ["D:\\Work"], "exclude": [], "battery": "light", "preview": true})
         );
         assert_eq!(
-            files(json!({"on": true, "images": true})),
-            json!({"on": true, "images": true, "roots": [], "exclude": [], "battery": "light", "preview": true})
+            files(json!({"on": FILES_ON, "images": true})),
+            json!({"on": FILES_ON, "images": true, "roots": [], "exclude": [], "battery": "light", "preview": true})
         );
         assert_eq!(
             files(json!({"on": true})),
-            json!({"on": true, "images": false, "roots": [], "exclude": [], "battery": "light", "preview": true}),
+            json!({"on": FILES_ON, "images": false, "roots": [], "exclude": [], "battery": "light", "preview": true}),
             "a file from before images: off"
         );
         assert_eq!(

@@ -484,6 +484,8 @@ function onLoaded(m) {
   S.keyLabels = m.keyLabels && typeof m.keyLabels === 'object' ? m.keyLabels : {};
   S.icons = m.icons || {};
   S.version = m.version || '';
+  S.name = m.name || 'Rondell';
+  if (m.light && !S.light) fitLight();
   S.rustyfiles = m.rustyfiles === true;   // the copy of RustyFiles' store: Theme has its switch
   S.userIcons = Array.isArray(m.userIcons) ? m.userIcons.filter(u => u && /^file:/.test(u.icon) && u.url) : [];
   S.settings = normalize(m.settings ? m.settings : clone(S.defaults));
@@ -504,6 +506,23 @@ function onLoaded(m) {
   if (m.focus === FILES_FOCUS) showFilesCard();
   if (m.focus === WELCOME_FOCUS) openWelcome();   // Rondell's first start (core: pure::welcome_opens)
   filesRefresh();   // the nav's indexing row
+}
+
+/* Rondell Light has no file search, app launcher or Windows settings pages: nothing offers them */
+function fitLight() {
+  S.light = true;
+  const drop = (list, gone) => { for (let i = list.length; i--;) if (gone(list[i])) list.splice(i, 1); };
+  drop(SECTIONS, x => x.id === 'files');
+  drop(STEP_ORDER, t => t === 'files');
+  STEP_GROUPS.forEach(([, types]) => drop(types, t => t === 'files'));
+  drop(RECIPES, r => r.id === 'find_files');
+  drop(BASICS, c => !RECIPES.includes(c.r));
+  drop(WL_STEPS, s => s === 'files');
+  drop(BUILTIN_USES, u => u.text === 'Used for Find files');
+  // the lockup's ring in the app icon's ember (tools/brand.js EMBER). On the body: the welcome hides the title bar, and a
+  // gradient in what's hidden paints nothing
+  document.body.insertAdjacentHTML('beforeend', '<svg class="ember-def" width="0" height="0" aria-hidden="true"><defs><linearGradient id="ember" gradientUnits="userSpaceOnUse" x1="0" y1="407.22" x2="395.73" y2="0"><stop offset="0" stop-color="#ff6a1a"/><stop offset="1" stop-color="#ffd2a6"/></linearGradient></defs></svg>');
+  $('#titlebar .lockup').classList.add('ember');   // ("light" beside it shows with it)
 }
 
 /* Rondell's focus for the File search card (core SETTINGS_FILES; pill ids have no colon) */

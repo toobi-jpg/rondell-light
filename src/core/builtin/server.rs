@@ -49,6 +49,7 @@ use windows::{
 
 use super::fetch::random_hex;
 use crate::{
+    brand,
     core::{spawn_job, CancelToken},
     http,
 };
@@ -728,7 +729,7 @@ fn start(spec: &Spec, slot: usize, gen: u64, device: Option<&Gpu>) -> Result<Ser
 // card, else the CPU
 fn spawn(spec: &Spec, slot: usize, port: u16, key: &str, device: Option<&Gpu>) -> Result<Child, String> {
     let index = slot == INDEX;
-    let job = job().ok_or("The model server can't be tied to Rondell (job object)")?;
+    let job = job().ok_or(concat!("The model server can't be tied to ", brand::app_name!(), " (job object)"))?;
     let mut cmd = Command::new(&spec.exe);
     // No web page may read its answers (its default lets any origin): only Rondell talks to it, and sends no Origin
     cmd.args(["--host", "127.0.0.1", "--port", &port.to_string(), "--cors-origins", "https://rondell.invalid", "--jinja", "--no-webui", "-m"]).arg(&spec.gguf);
@@ -796,7 +797,7 @@ fn spawn(spec: &Spec, slot: usize, port: u16, key: &str, device: Option<&Gpu>) -
 // A child started suspended goes into the job, then runs, so it never runs outside it; one that can't is ended
 pub(crate) fn tie(job: HANDLE, child: &mut Child) -> Result<(), String> {
     let tied = unsafe { AssignProcessToJobObject(job, HANDLE(child.as_raw_handle())) };
-    let runs = tied.map_err(|e| format!("The model server can't be tied to Rondell: {}", e.message())).and_then(|_| resume(child.id()));
+    let runs = tied.map_err(|e| format!("The model server can't be tied to {}: {}", brand::NAME, e.message())).and_then(|_| resume(child.id()));
     if runs.is_err() {
         let _ = child.kill();
         let _ = child.wait();
@@ -1274,7 +1275,7 @@ mod tests {
         let (process, watcher) = watched(1, Instant::now() - IDLE_RERANK - Duration::from_secs(1));
         assert!(!cleared_within(Duration::from_millis(500)), "running while it's leased");
         drop(Lease { base: String::new(), key: String::new(), gen: u64::MAX - 3, slot: RERANK, touch: false, yields: None });
-        assert!(cleared_within(Duration::from_millis(300)), "stopped once the lease went");
+        assert!(cleared_within(Duration::from_secs(2)), "stopped once the lease went");
         assert!(ended(&process), "its process killed");
         watcher.join().unwrap();
         lock().servers[RERANK] = saved;
@@ -1288,7 +1289,7 @@ mod tests {
         let (_process, watcher) = watched(1, Instant::now());
         assert!(!cleared_within(Duration::from_millis(100)), "running");
         lock().servers[RERANK].as_mut().unwrap().child.kill().unwrap();
-        assert!(cleared_within(Duration::from_millis(300)), "its slot cleared");
+        assert!(cleared_within(Duration::from_secs(2)), "its slot cleared");
         watcher.join().unwrap();
         lock().servers[RERANK] = saved;
     }

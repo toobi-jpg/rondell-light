@@ -12,7 +12,7 @@ use windows::Win32::{
     UI::Shell::{FOLDERID_LocalAppData, FOLDERID_Profile, FOLDERID_RoamingAppData, FOLDERID_Startup, SHGetKnownFolderPath, KF_FLAG_DEFAULT},
 };
 
-use crate::pure;
+use crate::{brand, pure};
 
 pub const DEFAULTS: &str = "Rondell.defaults.json";
 
@@ -42,8 +42,6 @@ fn installed(exe: &Path, dev: bool, ship: bool, repository: impl Fn(&Path) -> bo
     (ship || !dev) && !exe.ancestors().skip(1).any(cargo)
 }
 
-const SETTINGS: &str = "Rondell.settings.json";
-
 // The user's own files: the settings file, the pills' icons, the answer pages with their history
 #[derive(Debug, PartialEq)]
 pub struct UserFiles {
@@ -52,15 +50,18 @@ pub struct UserFiles {
     pub answers: PathBuf,
 }
 
-// The installed build keeps them in %APPDATA%\Rondell (`roaming`); a test build, and a PC without that folder, in the
-// root, so a test build never reads or writes the user's
+// The installed build keeps them in %APPDATA%\Rondell (`roaming`; the light build in its own, brand.rs); a test build, and a
+// PC without that folder, in the root, so a test build never reads or writes the user's
 pub fn user_files(install: bool, root: &Path, roaming: Option<&Path>) -> UserFiles {
     match roaming.filter(|_| install) {
         Some(r) => {
-            let d = r.join(LOCAL_NAME);
-            UserFiles { settings: d.join(SETTINGS), icons: d.join("Icons"), answers: d.join("Answers") }
+            let d = r.join(brand::NAME);
+            UserFiles { settings: d.join(brand::SETTINGS_FILE), icons: d.join("Icons"), answers: d.join("Answers") }
         }
-        None => UserFiles { settings: root.join(SETTINGS), icons: root.join("Icons"), answers: root.join("QuickSearch").join("Answers") },
+        None => {
+            let d = root.join(brand::DEV_DIR);
+            UserFiles { settings: d.join(brand::SETTINGS_FILE), icons: d.join("Icons"), answers: d.join("QuickSearch").join("Answers") }
+        }
     }
 }
 
@@ -97,7 +98,7 @@ pub fn local_dir() -> &'static Path {
     static LOCAL: OnceLock<PathBuf> = OnceLock::new();
     LOCAL.get_or_init(|| {
         // A test run gets a folder of its own: its log lines and files never land in the installed Rondell's
-        let dir = if cfg!(test) { std::env::temp_dir().join(format!("rondell-test-local-{}", std::process::id())) } else { local_appdata().join(LOCAL_NAME) };
+        let dir = if cfg!(test) { std::env::temp_dir().join(format!("rondell-test-local-{}", std::process::id())) } else { local_appdata().join(brand::NAME) };
         let _ = std::fs::create_dir_all(&dir);
         dir
     })
@@ -160,7 +161,7 @@ pub fn clipboard_file() -> PathBuf {
 }
 
 fn clipboard_in(dir: &Path, install: bool) -> PathBuf {
-    dir.join(LOCAL_NAME).join(if install { "Rondell.clipboard.dat" } else { "Rondell.clipboard.dev.dat" })
+    dir.join(brand::NAME).join(if install { brand::CLIPBOARD_FILE } else { brand::CLIPBOARD_DEV_FILE })
 }
 
 // The running marker (crash.rs: a crash leaves it); test builds keep their own
@@ -178,16 +179,13 @@ pub fn webview_data() -> PathBuf {
 }
 
 pub fn log_file() -> PathBuf {
-    local_dir().join("rondell.log")
+    local_dir().join(brand::LOG_FILE)
 }
 
 // The user's Startup folder (Start with Windows)
 pub fn startup_dir() -> Option<PathBuf> {
     known_folder(&FOLDERID_Startup)
 }
-
-// local_dir()'s name in %LOCALAPPDATA%, and the user files' in %APPDATA%
-const LOCAL_NAME: &str = "Rondell";
 
 // %LOCALAPPDATA% itself, never created here
 pub fn local_appdata() -> PathBuf {
@@ -234,6 +232,7 @@ mod tests {
         assert!(!install(r"D:\x\target\fast\rondell.exe", false, false), "a dev build in any target folder");
     }
 
+    #[cfg(not(feature = "light"))]
     #[test]
     fn only_the_install_keeps_user_files_in_appdata() {
         let (app, roaming) = (Path::new(r"D:\Apps\Rondell"), Path::new(r"C:\Users\Ю\AppData\Roaming"));
@@ -254,10 +253,14 @@ mod tests {
         assert_eq!(user_files(false, app, Some(roaming)), here);
         assert_eq!(user_files(true, app, None), here);
         // and this test run itself
-        assert_eq!((settings_file(), icons_dir(), answers_dir()), (root().join(SETTINGS), root().join("Icons"), root().join("QuickSearch").join("Answers")));
+        assert_eq!(
+            (settings_file(), icons_dir(), answers_dir()),
+            (root().join(brand::SETTINGS_FILE), root().join("Icons"), root().join("QuickSearch").join("Answers"))
+        );
     }
 
     // T40: a test build's pinned clipboard copies are its own file, never the installed copy's
+    #[cfg(not(feature = "light"))]
     #[test]
     fn test_builds_keep_their_own_clipboard_file() {
         let roaming = Path::new(r"C:\Users\Ю\AppData\Roaming");

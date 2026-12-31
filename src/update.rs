@@ -5,7 +5,7 @@
 // the feed's size and SHA-256, and must pass walk (this release's manifest and rondell.exe, no other program) before
 // velopack takes it into its packages folder. The next start checks its SHA-256 and walks it again, and only then applies
 // it (velopack's own apply on startup is off). Nothing is signed: an update is as good as the feed's address. A build
-// without a feed never updates itself.
+// without a feed never updates itself, nor does the light build (UPDATES): RustyFiles updates it.
 use std::{
     collections::HashSet,
     fs::File,
@@ -24,7 +24,7 @@ use velopack::{
     UpdateCheck, UpdateManager, VelopackApp, VelopackAsset, VelopackAssetFeed,
 };
 use windows::{
-    core::{w, HSTRING, PCWSTR},
+    core::{HSTRING, PCWSTR},
     Win32::{
         Foundation::HWND,
         System::Registry::{RegDeleteTreeW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ},
@@ -33,6 +33,7 @@ use windows::{
 };
 
 use crate::{
+    brand,
     core::{
         builtin::{sha256_file, zip, Sha256},
         spawn_job, CancelToken,
@@ -40,13 +41,14 @@ use crate::{
     http, paths, services,
 };
 
+// The light build has no installer: nothing here checks, applies or runs a Velopack hook in it
+const UPDATES: bool = cfg!(not(feature = "light"));
 const FEED: &str = "releases.win.json";
 const EXE: &str = "lib/app/rondell.exe";
 // The programs vpk adds: the one in the install folder that starts rondell.exe, and Update.exe
 const VPK_EXES: [&str; 2] = ["lib/app/Rondell_ExecutionStub.exe", "lib/app/Squirrel.exe"];
 const MAIN_EXE: &str = "rondell.exe";
-const PACK_ID: &str = "RondellApp"; // the installer's folder in %LOCALAPPDATA% (N133)
-                                    // lib/app/sq.version: velopack's manifest of the installed copy, so it must be the checked nuspec
+// lib/app/sq.version: velopack's manifest of the installed copy, so it must be the checked nuspec
 const INSTALLED: &str = "lib/app/sq.version";
 const NUSPEC_MAX: u64 = 64 << 10;
 const DAY: u64 = 86_400;
@@ -67,6 +69,9 @@ static CHECKING: AtomicBool = AtomicBool::new(false);
 // First in main: velopack's install, update and uninstall hooks run here and exit; a downloaded package is never applied
 // here, apply_pending checks it first. True: Update.exe started this one, after an update or one it couldn't apply
 pub fn startup() -> bool {
+    if !UPDATES {
+        return false;
+    }
     let mut restarted = false;
     VelopackApp::build().set_auto_apply_on_startup(false).on_before_uninstall_fast_callback(|_| uninstalling()).on_restarted(|_| restarted = true).run();
     restarted
@@ -113,7 +118,7 @@ fn starts_in(command: &str, app: &Path) -> bool {
 
 // The installer's rondell.exe, if it's there
 pub fn installed_exe() -> PathBuf {
-    paths::local_appdata().join(PACK_ID).join("current").join(MAIN_EXE)
+    paths::local_appdata().join(brand::INSTALL_DIR).join("current").join(brand::EXE)
 }
 
 // Once RustyFiles' add-on, the only Rondell here, is being removed (rustyfiles::uninstall): what an uninstall deletes, with
@@ -126,7 +131,7 @@ pub fn delete_leftovers() {
 }
 
 // The rondell:// link's key: `rondell://ring/<name>` starts `"<exe>" --link "<url>"` (main.rs, pure::launch_args)
-const LINK_KEY: &str = r"Software\Classes\rondell";
+const LINK_KEY: &str = brand::LINK_KEY;
 
 // At start (Core::started), on a worker: an installed build registers the link for this Windows user when its command
 // isn't this exe's yet, over a fresh key (another app's DelegateExecute or verbs must not win); a test build never does
@@ -145,10 +150,14 @@ pub fn register_link() {
         }
         let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &key("")) };
         let icon = format!("\"{exe}\",0");
-        let values =
-            [("", None, "URL:Rondell"), ("", Some("URL Protocol"), ""), ("DefaultIcon", None, icon.as_str()), (r"shell\open\command", None, command.as_str())];
+        let values = [
+            ("", None, brand::LINK_TYPE),
+            ("", Some("URL Protocol"), ""),
+            ("DefaultIcon", None, icon.as_str()),
+            (r"shell\open\command", None, command.as_str()),
+        ];
         let ok = values.iter().all(|(sub, name, data)| set_sz(&key(sub), *name, data));
-        crate::log(if ok { "link: rondell:// registered" } else { "link: rondell:// couldn't be registered" });
+        crate::log(&format!("link: {} {}", brand::LINK_SCHEME, if ok { "registered" } else { "couldn't be registered" }));
     });
 }
 
@@ -188,9 +197,11 @@ fn deletes(answer: MESSAGEBOX_RESULT) -> bool {
 // uninstall_deletes lists; the settings and answers (%APPDATA%\Rondell) and the notes (%LOCALAPPDATA%\Rondell) always
 // stay. A test build asks the same but only logs what Yes would delete.
 pub fn uninstall_ask() {
-    let text = w!("Also delete Rondell's downloaded models and file search index?");
+    let what = if brand::LIGHT { "models" } else { "models and file search index" };
+    let text = HSTRING::from(format!("Also delete {}'s downloaded {what}?", brand::NAME));
+    let title = HSTRING::from(brand::NAME);
     let flags = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST;
-    if deletes(unsafe { MessageBoxTimeoutW(HWND::default(), text, w!("Rondell"), flags, 0, ASK_WAIT.as_millis() as u32) }) {
+    if deletes(unsafe { MessageBoxTimeoutW(HWND::default(), PCWSTR(text.as_ptr()), PCWSTR(title.as_ptr()), flags, 0, ASK_WAIT.as_millis() as u32) }) {
         let list = uninstall_deletes(paths::local_dir());
         if !paths::is_install() {
             let names: Vec<String> = list.iter().map(|p| p.display().to_string()).collect();
@@ -236,7 +247,7 @@ fn alone(local: &Path) -> Option<File> {
 // walk again, so one damaged or swapped in velopack's packages folder since is refused; else it's deleted. A test build
 // or a copy Velopack didn't install has nothing to apply (N6).
 pub fn apply_pending(restarted: bool) {
-    if paths::is_install() {
+    if UPDATES && paths::is_install() {
         apply(paths::local_dir(), None, restarted, check_package);
     }
 }
@@ -316,7 +327,7 @@ pub const UPDATE_CHECK: &str = "--update-check";
 // From crash::start, when the last run ended badly: this one may not live until its own first check, so a process of its
 // own looks at once and can bring the release that repairs it
 pub fn check_apart() {
-    if !paths::is_install() {
+    if !UPDATES || !paths::is_install() {
         return;
     }
     let null = Stdio::null;
@@ -329,7 +340,7 @@ pub fn check_apart() {
 // `at_once`: the helper's, whenever the last check was
 pub fn check_if_due(at_once: bool) {
     let Some(feed) = services::get("updateFeedUrl").filter(|f| f.starts_with("https://")) else { return };
-    if !paths::is_install() {
+    if !UPDATES || !paths::is_install() {
         return;
     }
     check_feed(&feed, paths::local_dir(), None, now(), at_once, check_package);

@@ -865,6 +865,8 @@ impl Settings {
         r["userIcons"] = self.user_icons().into();
         r["mode"] = self.mode.into();
         r["version"] = env!("CARGO_PKG_VERSION").into();
+        r["name"] = crate::brand::NAME.into();
+        r["light"] = crate::brand::LIGHT.into(); // no File search page, no Find files
         r["noBlur"] = self.no_blur.into();
         r["rustyfiles"] = look::file().is_some().into(); // the store's copy: Theme has its switch (rustyfilesLook)
         r["look"] = look_json();

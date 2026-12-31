@@ -1,7 +1,6 @@
 name: Release
 
-# A pushed tag v<version>: the checks, then the installer, then a draft release that a person looks at and publishes.
-# docs/releasing.md has the steps
+# A pushed tag v<version>: the checks and the ZIP, then a draft release that a person looks at and publishes
 on:
   push:
     tags: ["v*"]
@@ -41,9 +40,9 @@ jobs:
       contents: read
     uses: ./.github/workflows/check.yml
 
-  installer:
-    name: Installer
-    needs: check
+  zip:
+    name: ZIP
+    needs: tag
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -52,45 +51,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the older versions' tags too
-      # The online services of this repository's own releases (docs/build-and-test.md). No secrets: everyone can read
-      # them in the exe. A fork's copies look for updates in the fork
-      - name: Name the online services
-        shell: pwsh
-        run: |
-          @{
-            updateFeedUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/latest/download"
-          } | ConvertTo-Json | Set-Content services.json
-      - name: Build the installer
+      - name: Build the ZIP
         shell: pwsh
         run: tools/installer.ps1
-      # An installed copy refuses a package that fails this, and stays on its version for good
-      - name: Check the update package as an installed copy does
-        shell: pwsh
-        run: |
-          $env:RONDELL_REAL_PKG = (Get-Item target/installer/*-full.nupkg).FullName
-          cargo test --locked -- --ignored --exact update::tests::the_real_package_passes_the_walk | Tee-Object -Variable said
-          if ($LASTEXITCODE -or -not ($said -match ' 1 passed')) { throw 'An installed copy would refuse this package' }
-      # Installed copies have the rules of their own version, and those can't be changed any more
-      - name: Check it as a copy of the oldest version does
-        shell: pwsh
-        run: |
-          $oldest = git tag --list 'v*' --sort=version:refname | Select-Object -First 1
-          if ($oldest -eq $env:GITHUB_REF_NAME) { 'There is no older version'; exit 0 }
-          $env:RONDELL_REAL_PKG = (Get-Item target/installer/*-full.nupkg).FullName
-          $env:CARGO_TARGET_DIR = "$PWD/target"
-          git worktree add ../oldest $oldest
-          Set-Location ../oldest
-          cargo test --locked -- --ignored --exact update::tests::the_real_package_passes_the_walk | Tee-Object -Variable said
-          if ($LASTEXITCODE -or -not ($said -match ' 1 passed')) { throw "A copy of $oldest would refuse this package" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: |
-            target/installer/RondellApp-win-Setup.exe
-            target/installer/RondellApp-*-full.nupkg
-            target/installer/rondell-*-x64.zip
-            target/installer/releases.win.json
+            target/installer/rondell-light-*-x64.zip
             target/installer/notes.md
           if-no-files-found: error
           retention-days: 7
@@ -98,7 +66,7 @@ jobs:
   # The only job that may write to the repository. It runs nothing of the build
   draft:
     name: Draft release
-    needs: installer
+    needs: [check, zip]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -113,5 +81,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Rondell $GITHUB_REF_NAME" --notes-file notes.md \
-            RondellApp-win-Setup.exe RondellApp-*-full.nupkg releases.win.json rondell-*-x64.zip
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Rondell Light $GITHUB_REF_NAME" --notes-file notes.md rondell-light-*-x64.zip

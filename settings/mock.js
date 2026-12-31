@@ -788,6 +788,7 @@ const mock = {
           icons: MOCK_ICONS, userIcons: clone(this.icons),
           mode: matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark',   // settings.rs: the resolved appearance
           noBlur: (location.hash.match(/(?:^|[#&])noblur=(windows10|effects)\b/) || [])[1] || null,   // why Windows can't blur; null: it can
+          name: opts.light ? 'Rondell Light' : 'Rondell', light: !!opts.light,   // Rondell Light (src/brand.rs)
           rustyfiles: !!opts.rustyfiles, look: opts.look || null,   // the copy of RustyFiles' store and its look (src/look.rs)
           ...(opts.focus && !this.focused ? { focus: opts.focus } : {}),
         });

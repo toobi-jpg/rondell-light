@@ -84,7 +84,7 @@ pub struct Makes {
     pub takes_images: bool,
 }
 
-const NO_USE: &str = "That model doesn't write or make anything Rondell can use";
+const NO_USE: &str = concat!("That model doesn't write or make anything ", crate::brand::app_name!(), " can use");
 const NO_SORA: &str = "OpenAI removed Sora from its API";
 const NO_VEO: &str = "Google shut down Veo in the Gemini API";
 const NO_IMAGEN: &str = "Google shut down Imagen";
@@ -728,7 +728,6 @@ pub fn is_picture(mime: &str) -> bool {
 
 // --- A made file ---
 
-const MADE_PREFIX: &str = "Rondell.made-";
 static MADE_N: AtomicU64 = AtomicU64::new(1);
 
 // A test's own folder, so it can see what's left in it
@@ -746,7 +745,7 @@ fn made_dir() -> PathBuf {
 }
 
 fn made_name(ext: &str) -> String {
-    format!("{MADE_PREFIX}{}-{}.{ext}", std::process::id(), MADE_N.fetch_add(1, Ordering::Relaxed))
+    format!("{}{}-{}.{ext}", crate::brand::MADE_PREFIX, std::process::id(), MADE_N.fetch_add(1, Ordering::Relaxed))
 }
 
 // A file on disk that a run holds: gone when its last holder is, unless something outside needs it. Its path never reaches a
@@ -813,7 +812,7 @@ pub fn sweep_made() {
 // Exactly `Rondell.made-<pid>-<n>.<ext>`, a .part too, past its time
 fn made_stale(name: &str, own: u32, age: Duration) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let Some((pid, rest)) = name.strip_prefix(MADE_PREFIX).and_then(|r| r.split_once('-')) else { return false };
+    let Some((pid, rest)) = name.strip_prefix(crate::brand::MADE_PREFIX).and_then(|r| r.split_once('-')) else { return false };
     let Some((n, _)) = rest.split_once('.') else { return false };
     if !digits(pid) || !digits(n) {
         return false;
@@ -1459,7 +1458,7 @@ mod tests {
         assert_eq!(r.outputs[0].mime, "video/mp4");
         assert!(r.outputs[0].bytes.is_empty(), "a video stays on disk");
         assert_eq!(left.len(), 1, "{left:?}");
-        assert!(left[0].starts_with(&format!("Rondell.made-{}-", std::process::id())) && left[0].ends_with(".mp4"), "{left:?}");
+        assert!(left[0].starts_with(&format!("{}{}-", crate::brand::MADE_PREFIX, std::process::id())) && left[0].ends_with(".mp4"), "{left:?}");
         // A uri with no id that fits ends it there
         let bad = json!({"steps": [{"content": [{"type": "video", "uri": "https://evil.test/files/..%2Fx:download"}]}]});
         let (r, seen) = call(Route::GemOmni, &[], vec![(200, bad.to_string())]);
@@ -1529,7 +1528,7 @@ mod tests {
             ("Rondell.other.mp4", hour * 99, false),
             ("Notes.mp4", hour * 99, false),
         ] {
-            assert_eq!(made_stale(name, own, age), stale, "{name} {age:?}");
+            assert_eq!(made_stale(&crate::brand::named(name), own, age), stale, "{name} {age:?}");
         }
     }
 

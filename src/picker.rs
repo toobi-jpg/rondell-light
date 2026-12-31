@@ -9,7 +9,7 @@ use std::{cell::RefCell, sync::Mutex, time::Duration};
 
 use slint::{Timer, TimerMode};
 use windows::{
-    core::w,
+    core::{w, HSTRING, PCWSTR},
     Win32::{
         Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, RECT, SIZE, WPARAM},
         Graphics::Gdi::{
@@ -30,7 +30,7 @@ use windows::{
     },
 };
 
-use crate::{core, pure, win};
+use crate::{brand, core, pure, win};
 
 const POLL: Duration = Duration::from_millis(40); // Esc, polled too: Windows may refuse the window the focus
 const DIM: u8 = 135; // black over the frame outside a region, out of 255 (it shows at 47 %)
@@ -205,10 +205,11 @@ unsafe fn make(id: u64, mode: Mode, frame: Frame, done: Box<dyn FnOnce(Option<Pi
     };
     let Ok(module) = GetModuleHandleW(None) else { return Err(done) };
     let instance = HINSTANCE(module.0);
-    let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: w!("Rondell.Picker"), ..Default::default() };
+    let name = HSTRING::from(brand::PICKER_CLASS);
+    let class = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: instance, lpszClassName: PCWSTR(name.as_ptr()), ..Default::default() };
     RegisterClassW(&class); // fails harmlessly once it's registered
     let Ok(hwnd) =
-        CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, w!("Rondell.Picker"), w!("Rondell"), WS_POPUP, left, top, w, h, None, None, Some(instance), None)
+        CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, &name, &HSTRING::from(brand::NAME), WS_POPUP, left, top, w, h, None, None, Some(instance), None)
     else {
         return Err(done);
     };

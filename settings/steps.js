@@ -790,7 +790,7 @@ const STEPS = {
     short: st => (st.query ? quoted(st.query, 30) : ''),
     // core/files: the query's kind, time and folder words become filters (query.rs)
     fields: (st, api) => [tfld('Look for', (id, lab) => tpl(st, 'query', { id, lab, placeholder: 'Leave empty to use what you type, else the selected text', api }),
-      'Words like pdf, slides, last week or in Downloads narrow it down', S.settings.files.on ? null : 'File search is off: turn it on in Settings.')],
+      'Words like pdf, slides, last week or in Downloads narrow it down', S.settings.files.on ? null : S.light ? 'Rondell Light has no file search.' : 'File search is off: turn it on in Settings.')],
   },
   ring: {
     title: 'Open a ring', icon: 'ring', desc: 'Opens another ring of pills where you are.',
