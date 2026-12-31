@@ -63,7 +63,7 @@ semver = "1" # the feed's versions (update.rs); already in the tree through velo
 zip = { version = "8", default-features = false, features = ["deflate"] }
 wry = "0.57"
 webview2-com = "0.39" # wry's: the controller's AcceleratorKeyPressed handler (panel.rs)
-windows-numerics = "0.3"
+windows-numerics = "0.101"
 windows-core = "0.62" # #[implement] (comp.rs GaussianBlur) names it
 windows-future = "0.3" # IAsyncOperation, which core/media.rs waits for with a deadline
 windows = { version = "0.62", features = [
