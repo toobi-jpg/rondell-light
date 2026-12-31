@@ -65,7 +65,7 @@ wry = "0.57"
 webview2-com = "0.39" # wry's: the controller's AcceleratorKeyPressed handler (panel.rs)
 windows-numerics = "0.3"
 windows-core = "0.62" # #[implement] (comp.rs GaussianBlur) names it
-windows-future = "0.3" # IAsyncOperation, which core/media.rs waits for with a deadline
+windows-future = "0.101" # IAsyncOperation, which core/media.rs waits for with a deadline
 windows = { version = "0.62", features = [
     "Data_Pdf", # file search: a scanned PDF's pages rendered for OCR (core/files/ocr.rs)
     "Devices_Radios", # the Wireless step's Wi-Fi and Bluetooth switches (core/radio.rs)
